@@ -106,6 +106,45 @@ class IphoneNotificationTests(unittest.TestCase):
 
 
 class CloudTests(unittest.TestCase):
+    def test_maintenance_page_is_not_empty_search_or_access_block(self):
+        from unittest.mock import MagicMock
+        import fancrew_notifier as app
+        page=MagicMock()
+        page.locator.return_value.inner_text.return_value='只今、緊急メンテナンスを実施中のため、ページが表示できません。再開までしばらくお待ちください。'
+        with self.assertRaises(app.SiteMaintenance):
+            app.navigate(page, 'https://www.fancrew.jp/search/result/1')
+
+    def test_maintenance_keeps_history_and_notifies_once(self):
+        import tempfile, json
+        from pathlib import Path
+        from unittest.mock import patch
+        import fancrew_notifier as app
+        state={'initialized':True,'cursor':'saved-cursor','items':{'a':{'status':'open'},'b':{'status':'closed'}}}
+        with tempfile.TemporaryDirectory() as d, patch.object(app,'notify') as sender:
+            path=Path(d)/'state.json'
+            app.handle_maintenance(state,path)
+            restored=json.loads(path.read_text())
+            app.handle_maintenance(restored,path)
+            sender.assert_called_once()
+            self.assertEqual(restored['items'],{'a':{'status':'open'},'b':{'status':'closed'}})
+            self.assertEqual(restored['cursor'],'saved-cursor')
+            self.assertTrue(restored['initialized'])
+            self.assertTrue(restored['maintenance_notified'])
+
+    def test_failed_maintenance_notification_can_be_retried(self):
+        import tempfile, json
+        from pathlib import Path
+        from unittest.mock import patch
+        import fancrew_notifier as app
+        state={'initialized':True,'cursor':'saved','items':{}}
+        with tempfile.TemporaryDirectory() as d, patch.object(app,'notify',side_effect=[RuntimeError('offline'),None]) as sender:
+            path=Path(d)/'state.json'
+            app.handle_maintenance(state,path)
+            self.assertFalse(state.get('maintenance_notified',False))
+            app.handle_maintenance(json.loads(path.read_text()),path)
+            self.assertEqual(sender.call_count,2)
+            self.assertTrue(json.loads(path.read_text())['maintenance_notified'])
+
     def test_search_timeout_recovers_once(self):
         from unittest.mock import MagicMock, patch
         import fancrew_notifier as app
