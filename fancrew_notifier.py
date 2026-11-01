@@ -23,6 +23,10 @@ BLOCKED = re.compile(r'verify you are human|checking your browser|unusual traffi
 APPLICATION_LABELS = ('モニターに応募する', 'このモニターに応募する',
                       'すぐに応募する', '応募する', 'ログイン・会員登録して応募する')
 APPLICATION_PATTERN = '^(?:' + '|'.join(APPLICATION_LABELS) + ')$'
+MAINTENANCE = re.compile(r'緊急(?:システム)?メンテナンス|メンテナンス中|システムメンテナンスを実施しているため閲覧できない')
+
+class SiteMaintenance(Exception):
+    pass
 
 class StopMonitoring(Exception):
     pass
@@ -127,7 +131,20 @@ def check_block(page):
     text = page.locator('body').inner_text(timeout=15000)
     if BLOCKED.search(text):
         raise StopMonitoring('サイトのアクセス制限・人間確認を検出しました。監視を停止します。')
+    if MAINTENANCE.search(text):
+        raise SiteMaintenance('ファンくるは現在メンテナンス中です。監視履歴を保持し、次の定期実行で再確認します。')
     return text
+
+def handle_maintenance(state, state_path):
+    """Persist only incident metadata; keep observations and cursor intact."""
+    if not state.get('maintenance_notified'):
+        try:
+            notify('ファンくる：サイトメンテナンス中',
+                   'ファンくる側がメンテナンス中のため、今回は確認を見送りました。監視履歴は保持しています。定期確認は継続し、サイト復旧後に自動で監視を再開します。')
+            state['maintenance_notified'] = True
+        except Exception:
+            logging.warning('メンテナンス通知を送信できませんでした。次回再試行します。')
+    save_json(state_path, state)
 
 def navigate(page, url):
     key_for(url)
@@ -266,7 +283,7 @@ def main():
                                 logging.warning('判定不能: %s', card['title'])
                                 continue
                             observed[k] = item
-                        except StopMonitoring:
+                        except (StopMonitoring, SiteMaintenance):
                             raise
                         except Exception as e:
                             errors += 1
@@ -293,9 +310,16 @@ def main():
                     if reached_end or not cards:
                         state['initialized'] = True
                     state['cursor'] = next(reversed(selected), '') if args.max_details else ''
+                    state.pop('maintenance_notified', None)
                     save_json(state_path, state)
                     logging.info('巡回完了：判定済み%s件、新規通知%s件。初回は基準状態を保存します。',len(observed),len(openings))
                     failures = 0
+                except SiteMaintenance as e:
+                    logging.info('%s', e)
+                    handle_maintenance(state, state_path)
+                    failures = 0
+                    if args.once:
+                        return 0
                 except StopMonitoring as e:
                     logging.error('%s',e)
                     try:
