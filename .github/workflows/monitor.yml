@@ -1,7 +1,7 @@
 name: Fancrew cloud monitor
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '7-59/10 * * * *'
   workflow_dispatch:
     inputs:
       mode:
