@@ -21,7 +21,8 @@ SEARCH_URL = ('https://www.fancrew.jp/search/result/1?areaId='
 CLOSED = re.compile(r'当選枠.{0,12}(?:埋ま|満)|募集.{0,8}(?:終了|停止)|応募.{0,8}(?:終了|停止)|満員|現在.{0,8}応募できません')
 BLOCKED = re.compile(r'verify you are human|checking your browser|unusual traffic|アクセスが制限|ロボットではない|アクセスが拒否', re.I)
 APPLICATION_LABELS = ('モニターに応募する', 'このモニターに応募する',
-                      'すぐに応募する', '応募する', 'ログイン・会員登録して応募する')
+                      'すぐに応募する', '応募する', 'ログイン・会員登録して応募する',
+                      'ログインして応募する', '無料で会員登録して応募する')
 APPLICATION_PATTERN = '^(?:' + '|'.join(APPLICATION_LABELS) + ')$'
 MAINTENANCE = re.compile(r'緊急(?:システム)?メンテナンス|メンテナンス中|システムメンテナンスを実施しているため閲覧できない')
 
