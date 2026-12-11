@@ -1,5 +1,10 @@
 name: Fancrew cloud monitor
 on:
+  push:
+    branches: [main]
+    paths:
+      - fancrew_notifier.py
+      - cloud_run.py
   schedule:
     - cron: '7-59/10 * * * *'
   workflow_dispatch:
