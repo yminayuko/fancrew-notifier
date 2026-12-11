@@ -18,6 +18,17 @@ class AvailabilityTests(unittest.TestCase):
                 control[0].update(disabled=False,visible=False)
                 self.assertEqual(classify('モニタールール',control),'unknown')
         self.assertEqual(classify('会員登録', [{'text':'会員登録','visible':True,'disabled':False}]),'unknown')
+    def test_separate_login_and_registration_application_links(self):
+        import fancrew_notifier as app
+        import re
+        for label in ('ログインして応募する', '無料で会員登録して応募する'):
+            with self.subTest(label=label):
+                controls=[{'text':label,'visible':True,'disabled':False}]
+                self.assertTrue(re.fullmatch(app.APPLICATION_PATTERN,label))
+                self.assertEqual(classify('モニタールール ご応募には会員登録が必要です',controls),'open')
+                self.assertEqual(classify('現在当選枠が満員となっています',controls),'closed')
+        self.assertEqual(classify('ログイン', [{'text':'ログイン','visible':True,'disabled':False}]),'unknown')
+
     def test_closed_overrides_button(self):
         self.assertEqual(classify('当選枠がすでに埋まっているモニターです。',self.control()),'closed')
     def test_disabled_and_unknown_do_not_notify(self):
